@@ -1,0 +1,46 @@
+name: Publish SNS52 website
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download the website archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -n "$RELEASE_TAG" ]; then
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "SNS52-Hosting.zip" --dir archive
+          else
+            gh release download --repo "$GITHUB_REPOSITORY" --pattern "SNS52-Hosting.zip" --dir archive
+          fi
+          echo "b2c9d1f2888f24e2d5738761501b15515330106a288ac4f0a6c552316a4c7b1f  archive/SNS52-Hosting.zip" | sha256sum --check
+          python3 -m zipfile -e archive/SNS52-Hosting.zip public
+          test -f public/index.html
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload the website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - name: Deploy the website
+        id: deployment
+        uses: actions/deploy-pages@v5
